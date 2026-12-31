@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="zh-cn" Language="2052" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="Caption">[WixBundleName] 安装程序</String>
+  <String Id="Title">[WixBundleName]</String>
+  <String Id="InstallHeader">安装番序</String>
+  <String Id="InstallMessage">将为这台电脑安装番序。</String>
+  <String Id="InstallVersion">版本 [WixBundleVersion]</String>
+  <String Id="ConfirmCancelMessage">要取消本次操作吗？</String>
+  <String Id="ExecuteUpgradeRelatedBundleMessage">旧版本的番序</String>
+  <String Id="HelpHeader">命令行选项</String>
+  <String Id="HelpText">/install 安装    /repair 修复    /uninstall 卸载
+/layout [目录] 保存安装资源    /log [文件] 指定日志位置
+/passive 仅显示进度    /quiet 静默运行
+/norestart 禁止安装程序重启电脑</String>
+  <String Id="HelpCloseButton">关闭</String>
+  <String Id="InstallLicenseLinkText">安装程序将先检查 .NET Framework 4.8，缺少时先安装运行环境，再安装番序。完成后可在开始菜单中找到番序。&lt;a href="#"&gt;查看许可条款&lt;/a&gt;</String>
+  <String Id="InstallAcceptCheckbox">我同意许可条款</String>
+  <String Id="InstallOptionsButton">选项</String>
+  <String Id="InstallInstallButton">安装</String>
+  <String Id="InstallCloseButton">退出</String>
+  <String Id="OptionsHeader">安装设置</String>
+  <String Id="OptionsLocationLabel">目标目录</String>
+  <String Id="OptionsBrowseButton">浏览</String>
+  <String Id="OptionsOkButton">确定</String>
+  <String Id="OptionsCancelButton">取消</String>
+  <String Id="ProgressHeader">安装进度</String>
+  <String Id="ProgressLabel">正在处理</String>
+  <String Id="OverallProgressPackageText">正在准备安装文件…</String>
+  <String Id="ProgressCancelButton">取消</String>
+  <String Id="ModifyHeader">维护番序</String>
+  <String Id="ModifyRepairButton">修复</String>
+  <String Id="ModifyUninstallButton">卸载</String>
+  <String Id="ModifyCloseButton">退出</String>
+  <String Id="SuccessRepairHeader">番序已修复</String>
+  <String Id="SuccessUninstallHeader">番序已卸载</String>
+  <String Id="SuccessInstallHeader">安装完成，可从开始菜单打开番序</String>
+  <String Id="SuccessHeader">操作完成</String>
+  <String Id="SuccessLaunchButton">启动</String>
+  <String Id="SuccessRestartText">请保存手头的工作并重启电脑，然后再使用番序。</String>
+  <String Id="SuccessRestartButton">重启</String>
+  <String Id="SuccessCloseButton">关闭</String>
+  <String Id="FailureHeader">操作未完成</String>
+  <String Id="FailureInstallHeader">安装未完成</String>
+  <String Id="FailureUninstallHeader">卸载未完成</String>
+  <String Id="FailureRepairHeader">修复未完成</String>
+  <String Id="FailureHyperlinkLogText">请查看&lt;a href="#"&gt;安装日志&lt;/a&gt;，检查系统要求和磁盘空间，再重试。</String>
+  <String Id="FailureRestartText">请重启电脑以完成回退。</String>
+  <String Id="FailureRestartButton">重启</String>
+  <String Id="FailureCloseButton">关闭</String>
+  <String Id="FilesInUseHeader">文件正在使用中</String>
+  <String Id="FilesInUseLabel">请先完成动画整理，再退出以下程序。</String>
+  <String Id="FilesInUseCloseRadioButton">关闭相关程序并尝试重新打开</String>
+  <String Id="FilesInUseDontCloseRadioButton">保持程序运行，稍后重启电脑</String>
+  <String Id="FilesInUseOkButton">确定</String>
+  <String Id="FilesInUseCancelButton">取消</String>
+  <String Id="ErrorFailNoActionReboot">请先重启电脑，再次运行安装包。</String>
+</WixLocalization>

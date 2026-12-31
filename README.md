@@ -2,9 +2,14 @@
 
 番序是一个 Windows 桌面工具，根据 TMDB 简体中文主标题批量整理动画电影和剧集。视频、外置字幕和 `.mka` 音轨一起改名。先预览完整路径，有歧义的作品单独核对，确认后才移动文件。
 
-**[下载 Windows 版](https://github.com/Qaaaaar/AnimeRenamer/releases/latest/download/AnimeRenamer.exe)** · [全部版本与校验值](https://github.com/Qaaaaar/AnimeRenamer/releases) · [反馈问题](https://github.com/Qaaaaar/AnimeRenamer/issues) · [MIT 许可](LICENSE)
+**[下载 Windows 安装版（含 .NET Framework 4.8 离线包）](https://github.com/Qaaaaar/AnimeRenamer/releases/latest/download/AnimeRenamer-Setup.exe)** · [免安装版](https://github.com/Qaaaaar/AnimeRenamer/releases/latest/download/AnimeRenamer.exe) · [全部版本与校验值](https://github.com/Qaaaaar/AnimeRenamer/releases) · [反馈问题](https://github.com/Qaaaaar/AnimeRenamer/issues) · [MIT 许可](LICENSE)
 
-适用于安装了 .NET Framework 4.8 的 64 位 Windows 10 / 11。下载后双击 `AnimeRenamer.exe` 即可使用，无须安装 Python、Node.js 或 .NET SDK。源码压缩包不包含可执行文件，可按下方步骤自行编译。
+适用于 64 位 Windows 10 / 11。
+
+- **安装版**　双击 `AnimeRenamer-Setup.exe`，按提示授予管理员权限。安装程序先检查 .NET Framework，缺少 4.8 时会先离线安装微软官方运行环境，再安装番序。已有 4.8 或更高版本时会跳过这一步。完成后在开始菜单中搜索“番序”。如提示重启，请重启后再使用。
+- **免安装版**　已有 .NET Framework 4.8 或更高版本时，可以直接运行 `AnimeRenamer.exe`。更新时先退出旧版，再替换文件。
+
+安装番序本身无需联网，查询 TMDB 需要网络。番序主程序和安装包未做代码签名，可使用发布页的 `SHA256SUMS.txt` 校验。详见[安装说明与许可](installer/README.md)。
 
 ![批量队列展示已匹配的作品和需要核对的原因](docs/queue.png)
 
@@ -129,6 +134,8 @@
 ```
 
 第一条构建单文件程序。第二条用临时样例运行离线测试并在 `build\` 下离屏渲染界面。第三条使用本地令牌查询公开的电影和剧集样例，验证 TMDB 服务。测试不会整理真实媒体库。
+
+运行 `.\installer\Build.ps1` 可生成离线安装版、免安装版与校验文件。脚本首次运行时会下载并校验 WiX 工具和微软官方 .NET Framework 4.8 离线包，构建后自动解包检查 `dist\` 中的成品。
 
 源代码在 `src\` 中。父目录识别和勾选界面位于 `Discovery.cs` 与 `DiscoveryPanel.cs`。多选目录、自动匹配与批量队列分别位于 `FolderPicker.cs`、`Batch.cs`、`Queue.cs`。扫描匹配、TMDB 请求、计划校验、执行回退和桌面界面分别位于 `Library.cs`、`Tmdb.cs`、`Plan.cs`、`Run.cs`、`App.cs` 与 `Main.xaml`。命名字段与选项面板在 `Naming.cs` 和 `NamingPanel.cs`。
 

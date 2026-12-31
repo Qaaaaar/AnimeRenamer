@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" UpgradeCode="852EB3A7-2D55-4D2B-BF9E-3CD77F1366DB"
+           Name="番序 AnimeRenamer" Manufacturer="Qaaaaar" Language="2052" Codepage="936"
+           Version="$(var.Version)">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" SummaryCodepage="936"/>
+    <MajorUpgrade DowngradeErrorMessage="电脑上已有更高版本的番序。" Schedule="afterInstallInitialize"/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="App.ico" SourceFile="src\App.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="App.ico"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Qaaaaar/AnimeRenamer"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="AnimeRenamer">
+          <Component Id="MainApplication" Guid="80C1490F-0057-4E8A-9DE0-82FEB2CBFAD8" Win64="yes">
+            <File Id="AppExe" Name="AnimeRenamer.exe" Source="AnimeRenamer.exe" KeyPath="yes">
+              <Shortcut Id="AppShortcut" Directory="ProgramMenuFolder" Name="番序 AnimeRenamer"
+                        WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="App.ico"/>
+            </File>
+            <File Id="AppLicense" Name="LICENSE.txt" Source="LICENSE"/>
+            <File Id="WixLicense" Name="WiX-LICENSE.txt" Source="$(var.Tools)\LICENSE.TXT"/>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+    <Feature Id="Program" Title="AnimeRenamer" Level="1">
+      <ComponentRef Id="MainApplication"/>
+    </Feature>
+  </Product>
+</Wix>

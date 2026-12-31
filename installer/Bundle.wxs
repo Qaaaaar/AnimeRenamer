@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension"
+     xmlns:bal="http://schemas.microsoft.com/wix/BalExtension">
+  <Bundle Name="番序 AnimeRenamer" Version="$(var.Version)" Manufacturer="Qaaaaar"
+          UpgradeCode="9C690344-1D24-4609-8E7A-2F52F7F85723" IconSourceFile="src\App.ico"
+          AboutUrl="https://github.com/Qaaaaar/AnimeRenamer" Compressed="yes">
+    <BootstrapperApplicationRef Id="WixStandardBootstrapperApplication.HyperlinkLicense">
+      <bal:WixStandardBootstrapperApplication
+        LicenseUrl="https://github.com/Qaaaaar/AnimeRenamer/blob/main/installer/README.md"
+        LocalizationFile="installer\zh-CN.wxl" LogoFile="build\setup\logo.png"
+        SuppressOptionsUI="yes" ShowVersion="yes"/>
+    </BootstrapperApplicationRef>
+    <bal:Condition Message="番序需要 64 位 Windows。">VersionNT64</bal:Condition>
+    <util:RegistrySearch Id="FindNetFx" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full"
+                         Value="Release" Variable="NetFxRelease" Result="value" Format="raw" Win64="no"/>
+    <Chain>
+      <ExePackage Id="NetFx48" SourceFile="$(var.NetFx)" Name="NDP48-x86-x64-AllOS-ENU.exe"
+                  DisplayName="Microsoft .NET Framework 4.8" Compressed="yes"
+                  Permanent="yes" Vital="yes" PerMachine="yes" Cache="no"
+                  DetectCondition="NetFxRelease &gt;= 528040" Protocol="netfx4"
+                  InstallCommand="/q /norestart /ChainingPackage AnimeRenamer">
+        <ExitCode Value="0" Behavior="success"/>
+        <ExitCode Value="3010" Behavior="scheduleReboot"/>
+        <ExitCode Value="1641" Behavior="forceReboot"/>
+        <ExitCode Behavior="error"/>
+      </ExePackage>
+      <MsiPackage Id="AnimeRenamer" SourceFile="build\setup\AnimeRenamer.msi"
+                  DisplayName="番序 AnimeRenamer" Compressed="yes" Visible="no" Vital="yes"/>
+    </Chain>
+  </Bundle>
+</Wix>
