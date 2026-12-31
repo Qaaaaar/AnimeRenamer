@@ -85,12 +85,19 @@ namespace AnimeRenamer
             return Regex.Replace(s,@"\s+(?:19|20)\d{2}$","").Trim(' ', '-');
         }
 
-        public static Library Scan(string path, bool match=true)
+        internal static DirectoryInfo CheckedRoot(string path)
         {
             var d = new DirectoryInfo(Path.GetFullPath(path));
-            if (!d.Exists || d.Parent == null) throw new IOException("请选择单部动画文件夹，不能使用盘符根目录。");
+            if (!d.Exists || d.Parent == null) throw new IOException("目录不存在或是盘符根目录："+path);
             for (var p = d; p != null; p = p.Parent)
                 CheckLink(p);
+            return d;
+        }
+        internal static bool IsVideo(string ext) { return VideoExt.Contains(ext.ToLowerInvariant()); }
+        internal static bool IsTrack(string ext) { return SubExt.Contains(ext.ToLowerInvariant()) || ext.Equals(".mka",StringComparison.OrdinalIgnoreCase); }
+        public static Library Scan(string path, bool match=true)
+        {
+            var d=CheckedRoot(path);
             var lib = new Library { Root = d.FullName.TrimEnd('\\') };
             lib.Walk(d);
             if (!match) return lib;
@@ -115,7 +122,7 @@ namespace AnimeRenamer
                 var item = new Entry {
                     PathName = node.FullName, Relative = node.FullName.Substring(Root.Length + 1),
                     Ext = node.Extension, Stem = Path.GetFileNameWithoutExtension(node.Name),
-                    Kind = f == null ? "目录" : VideoExt.Contains(ext) ? "视频" : SubExt.Contains(ext) ? "字幕" :
+                    Kind = f == null ? "目录" : IsVideo(ext) ? "视频" : SubExt.Contains(ext) ? "字幕" :
                            ext == ".mka" ? "外置音轨" : "其他",
                     Size = f == null ? 0 : f.Length, Time = f == null ? 0 : f.LastWriteTimeUtc.Ticks
                 };

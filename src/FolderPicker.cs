@@ -37,7 +37,7 @@ namespace AnimeRenamer
             void BindToHandler(); void GetParent();
             void GetDisplayName(uint format,[MarshalAs(UnmanagedType.LPWStr)]out string name);
         }
-        public static string[] Pick(Window owner)
+        public static string[] Pick(Window owner,bool parent=false)
         {
             var dialog=(IFileOpenDialog)new FileOpenDialog();
             IShellItemArray items=null;
@@ -45,8 +45,8 @@ namespace AnimeRenamer
                 uint flags;
                 dialog.GetOptions(out flags);
                 const uint pickFolders=0x20, fileSystem=0x40, multiSelect=0x200, pathMustExist=0x800;
-                dialog.SetOptions(flags|pickFolders|fileSystem|multiSelect|pathMustExist);
-                dialog.SetTitle("选择动画文件夹，可用 Ctrl 或 Shift 多选");
+                dialog.SetOptions(flags|pickFolders|fileSystem|(parent?0u:multiSelect)|pathMustExist);
+                dialog.SetTitle(parent?"选择包含多部动画的父目录":"选择动画文件夹，可用 Ctrl 或 Shift 多选");
                 int hr=dialog.Show(new WindowInteropHelper(owner).Handle);
                 if(hr==unchecked((int)0x800704C7)) return new string[0];
                 Marshal.ThrowExceptionForHR(hr);

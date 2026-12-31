@@ -59,13 +59,13 @@ namespace AnimeRenamer
             Window.Height=Math.Min(Window.Height,SystemParameters.WorkArea.Height);
             Window.Closing+=(s,e)=> { if(busy) { e.Cancel=true; Status("正在处理，请稍候再关闭。"); } };
             Window.PreviewDragOver+=(s,e)=> {
-                e.Effects=page==0 && !busy && !TokenOpen && !NamingOpen && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Effects=page==0 && !busy && !TokenOpen && !NamingOpen && !DiscoveryOpen && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
                 e.Handled=true;
             };
             Window.PreviewDrop+=(s,e)=> {
                 e.Handled=true;
                 var paths=e.Data.GetData(DataFormats.FileDrop) as string[];
-                if (page!=0 || busy || TokenOpen || NamingOpen) return;
+                if (page!=0 || busy || TokenOpen || NamingOpen || DiscoveryOpen) return;
                 if(paths!=null) ImportFolders(paths);
             };
             Btn("TokenBadge").Click+=(s,e)=>TokenSettings(true);
@@ -85,6 +85,7 @@ namespace AnimeRenamer
             RefreshToken();
             Box("Folder").TextChanged+=(s,e)=>Show("Placeholder",Box("Folder").Text.Length==0);
             InitQueue();
+            InitDiscovery();
             InitNaming();
             Btn("Search").Click+=(s,e)=>Search();
             Box("Query").KeyDown+=(s,e)=>{ if(e.Key==Key.Enter) Search(); };
@@ -234,6 +235,7 @@ namespace AnimeRenamer
             }
             Show("Import",step==0 && jobs.Count==0); Show("Queue",step==0 && jobs.Count>0);
             Show("NamingButton",step==0 || step==3);
+            Show("QueueParent",step==0 && jobs.Count>0);
             Show("Metadata",step==1); Show("Mapping",step==2); Show("Preview",step==3);
             Show("Back",step>=2); Show("ToQueue",step==1 || step==2);
             Show("Next",step!=0 || jobs.Count>0); Show("Export",step==3); Show("Undo",false); Show("RetryAll",false);

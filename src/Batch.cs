@@ -181,7 +181,7 @@ namespace AnimeRenamer
 
     public static class BatchPlans
     {
-        static bool Overlap(string a,string b)
+        internal static bool Overlap(string a,string b)
         {
             return Plan.Names.Equals(a,b) || a.StartsWith(b+"\\",StringComparison.OrdinalIgnoreCase) ||
                 b.StartsWith(a+"\\",StringComparison.OrdinalIgnoreCase);

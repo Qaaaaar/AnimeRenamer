@@ -101,13 +101,16 @@
   <DockPanel Margin="36,24,36,24" Name="Workspace">
    <Grid DockPanel.Dock="Top" Margin="0,0,0,18">
     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <Button Grid.Column="1" Name="NamingButton" ToolTip="选择文件名中保留的信息" Margin="14,0,0,0">
+    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Name="QueueParent" Content="导入父目录" Margin="12,0,0,0" Visibility="Collapsed"/>
+    <Button Name="NamingButton" ToolTip="选择文件名中保留的信息" Margin="14,0,0,0">
      <StackPanel Orientation="Horizontal">
       <TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <TextBlock Text="命名选项"/>
       <TextBlock Name="NamingCount" Foreground="#007F76" Margin="8,0,0,0"/>
      </StackPanel>
     </Button>
+    </StackPanel>
     <StackPanel><TextBlock Name="Heading" FontSize="25" FontWeight="Bold"/><TextBlock Name="Intro" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
    </Grid>
    <Grid>
@@ -134,9 +137,12 @@
           <Path Fill="#FAB34F" Data="M48,19 L51,28 L60,31 L51,34 L48,43 L45,34 L36,31 L45,28 Z M204,51 L206,57 L212,59 L206,61 L204,67 L202,61 L196,59 L202,57 Z"/>
           <Path Stroke="#59BEB1" StrokeThickness="3" Data="M28,90 H38 M33,85 V95 M191,22 L199,14"/>
          </Canvas>
-         <TextBlock Text="拖入一个或多个动画文件夹" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,8"/>
-         <TextBlock Text="每部作品一个目录，自动匹配 TMDB 并生成计划" Style="{StaticResource Hint}" HorizontalAlignment="Center"/>
-         <Button Name="Browse" Style="{StaticResource Primary}" Content="选择文件夹（可多选）" Margin="0,22,0,0" HorizontalAlignment="Center" Height="44"/>
+         <TextBlock Text="拖入动画文件夹或整个媒体库" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,8"/>
+         <TextBlock Text="一个目录包含多部作品时，可先选择要匹配的子目录" Style="{StaticResource Hint}" HorizontalAlignment="Center"/>
+         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+          <Button Name="Browse" Style="{StaticResource Primary}" Content="选择文件夹（可多选）" Height="44"/>
+          <Button Name="BrowseParent" Content="导入父目录" Height="44" Margin="12,0,0,0" ToolTip="选择包含多部动画的文件夹，只导入其中的作品目录"/>
+         </StackPanel>
         </StackPanel>
        </Viewbox>
       </Grid>
@@ -245,6 +251,45 @@
    </Grid>
   </DockPanel>
  </DockPanel>
+ <Grid Name="DiscoveryPanel" Background="#67203142" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+  <Border Style="{StaticResource Card}" Padding="26" Width="724" MaxHeight="586" Margin="20" HorizontalAlignment="Center">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+     <DockPanel><Button DockPanel.Dock="Right" Name="CloseDiscovery" Content="✕" Width="32" Height="32" Padding="0" ToolTip="取消"/>
+      <TextBlock Text="选择要导入的动画" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TextBlock Name="ParentPath" Style="{StaticResource Hint}" Margin="0,8,0,12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+     <Border Background="#E5F6F2" CornerRadius="6" Padding="12,10">
+      <TextBlock Text="每一行将作为一部作品匹配 TMDB。父目录和分类目录保持原名。" Foreground="#006B63" FontSize="13"/>
+     </Border>
+     <DockPanel Margin="10,14,8,10">
+      <TextBlock Name="DiscoveryCount" DockPanel.Dock="Right" Foreground="#007F76" FontWeight="DemiBold"/>
+      <CheckBox Name="AllFolders" Content="全选作品目录" VerticalContentAlignment="Center"/>
+     </DockPanel>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+     <TextBox Name="DiscoveryNotes" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="72" VerticalScrollBarVisibility="Auto" FontSize="12" Background="#FFF6E9" Foreground="#884718" BorderThickness="0" Margin="0,0,0,10"/>
+     <DockPanel>
+      <Button Name="ImportSelection" Content="导入并匹配" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="10,0,0,0"/>
+      <Button Name="CancelDiscovery" Content="取消" DockPanel.Dock="Right"/>
+      <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="未选中的目录不会加入队列。"/>
+     </DockPanel>
+    </StackPanel>
+    <ListBox Name="Discovered" ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <CheckBox IsChecked="{Binding Include, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="10,4,0,4" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" ToolTip="{Binding Root}">
+        <DockPanel LastChildFill="True">
+         <TextBlock DockPanel.Dock="Right" Text="{Binding CountLabel}" Style="{StaticResource Hint}" Margin="14,0,0,0"/>
+         <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+       </CheckBox>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+   </DockPanel>
+  </Border>
+ </Grid>
  <Grid Name="NamingPanel" Background="#67203142" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
   <Border Style="{StaticResource Card}" Padding="28" Width="602" HorizontalAlignment="Center" VerticalAlignment="Center">
    <StackPanel>

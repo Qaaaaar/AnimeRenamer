@@ -245,6 +245,77 @@ class Tests
         jobs[1].Run.Undo();
         Assert(Directory.Exists(b),"independent undo");
     }
+    static void ParentFolders()
+    {
+        string root=Path.Combine(work,"media");
+        string a=Path.Combine(root,"TV","深海列车 (2025)");
+        string b=Path.Combine(root,"TV","[LoliHouse] 云上车站 S01");
+        string c=Path.Combine(root,"电影","[SweetSub] 月光来信 (2023)");
+        Add(a,@"S1\01.mkv",@"S1\01.chs.ass",@"S2\01.mp4",@"SPs\NCOP.mkv",@"CDs\Music Video.mp4");
+        Add(b,@"Season 01\01.mkv",@"Season 01\01.mka",@"Season 01\02.mkv",@"Fonts\font.ttf");
+        Add(c,"Film.mkv","Film.chs.ass","Film.mka",@"SP\Trailer.mkv");
+        Add(root,@"Empty\memo.txt",@"SPs\Menu.mkv",@"Subs\test.srt","预告片.mp4","其它.txt");
+        var none=new Job[0];
+        var found=Discovery.Find(root,true,none);
+        Assert(found.Expanded && found.Choices.Count==3 && found.Choices.All(x=>x.Include),"parent import lists works only");
+        Assert(new HashSet<string>(found.Choices.Select(x=>x.Root)).SetEquals(new[]{a,b,c}),"nested categories, seasons, SP and auxiliary folders");
+        Assert(found.Choices.Single(x=>x.Root==a).Videos==2 && found.Choices.Single(x=>x.Root==c).Videos==1,
+            "counts omit extras and attachments");
+        Assert(found.Notices.Any(x=>x.Contains("散放")) && !found.Choices.Any(x=>x.Root==root),"loose files stay under parent");
+        var automatic=Discovery.Find(root,false,none);
+        Assert(automatic.Expanded && automatic.Choices.Count==3,"dragging parent detects collection");
+        Assert(!Discovery.Find(a,false,none).Expanded && !Discovery.Find(b,false,none).Expanded &&
+            !Discovery.Find(c,false,none).Expanded,"single series and movie still go to normal flow");
+        Assert(Discovery.Find(a,true,none).Choices.Count==0,"explicit parent never imports seasons or itself");
+        var repeat=Discovery.Find(root,true,new[]{new Job{Root=a}});
+        Assert(repeat.Choices.Count==2 && repeat.Notices.Any(s=>s.Contains(a)),"skip existing jobs and import remaining siblings");
+        var flat=Path.Combine(work,"flat");
+        Add(flat,@"A\A.mkv",@"B\B.webm",@"C\第一季\01.ts",@"C\第二季\01.mkv",@"C\特典\OP.mkv");
+        Assert(Discovery.Find(flat,false,none).Choices.Count==3,"flat folders and Chinese season names");
+        var single=Path.Combine(work,"single");
+        Add(single,@"Example\Example.mp4");
+        Assert(Discovery.Find(single,true,none).Choices.Single().Root==Path.Combine(single,"Example"),"parent with one work");
+        var release=Path.Combine(work,"Riverside");
+        Add(release,@"[LoliHouse] Riverside S01\01.mkv",@"[LoliHouse] Riverside S02\01.mkv");
+        Assert(!Discovery.Find(release,false,none).Expanded,"named release seasons stay together");
+        try {
+            Discovery.Find(root,true,none,()=>true);
+            throw new Exception("cancel ignored");
+        } catch(OperationCanceledException) { Assert(true,"cancel local scan"); }
+        var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        var app=new App(Path.Combine(work,"parent-ui.txt"));
+        var win=app.Window;
+        string display=@"D:\Anime";
+        found.Notices[0]=found.Notices[0].Replace(root,display);
+        typeof(App).GetMethod("ShowDiscovery",flags).Invoke(app,new object[]{display,found});
+        Render(win,"parent");
+        Assert(((ListBox)win.FindName("Discovered")).Items.Count==3 &&
+            ((Button)win.FindName("ImportSelection")).IsEnabled,"selection panel with all works checked");
+        foreach(var choice in found.Choices) choice.Include=false;
+        typeof(App).GetMethod("CountChoices",flags).Invoke(app,null);
+        Assert(!((Button)win.FindName("ImportSelection")).IsEnabled,"cannot submit empty selection");
+        typeof(App).GetMethod("CloseDiscovery",flags).Invoke(app,null);
+        Assert(((DataGrid)win.FindName("Jobs")).Items.Count==0 && File.Exists(Path.Combine(root,"预告片.mp4")),
+            "cancel leaves queue and files unchanged");
+        var large=Path.Combine(work,"large");
+        for(int i=0;i<250;i++) Add(large,"作品 "+i+@"\S1\01.mkv");
+        var bulk=Discovery.Find(large,false,none);
+        Assert(bulk.Expanded && bulk.Choices.Count==250 &&
+            BatchPlans.NewRoots(bulk.Choices.Select(choice=>choice.Root),none).Length==250,"250 distinct series roots");
+        var fixture=Path.Combine(work,"end-to-end");
+        Add(fixture,@"Film\Film.mkv",@"Film\Film.chs.ass",@"Film\Film.mka",@"Other\Other.mp4","library.nfo");
+        var match=new Title{media_type="movie",id=1,title="示例电影",original_title="Film",release_date="2023-12-01",
+            overview="简介",genres=new[]{new Genre{id=16}}};
+        var planner=new AutoPlanner{Search=q=>new[]{match},Detail=x=>x};
+        var selected=Discovery.Find(fixture,true,none).Choices.Single(x=>x.Label=="Film");
+        var job=planner.Prepare(selected.Root);
+        BatchPlans.Execute(job,work);
+        Assert(job.Done && File.Exists(Path.Combine(fixture,@"示例电影 (2023)\示例电影 (2023).mka")) &&
+            File.Exists(Path.Combine(fixture,@"Other\Other.mp4")) && File.Exists(Path.Combine(fixture,"library.nfo")),
+            "selected film and sidecars move independently of parent and excluded siblings");
+        job.Run.Undo();
+        Assert(File.Exists(Path.Combine(fixture,@"Film\Film.chs.ass")) && Directory.Exists(fixture),"parent import undo");
+    }
     static void NamingOptions()
     {
         string parent=Path.Combine(work,"naming");
@@ -389,8 +460,10 @@ class Tests
                 Add(film,"千与千寻 (2001).mkv");
                 Add(show,"葬送的芙莉莲 S01E01.mkv","葬送的芙莉莲 S01E01.chs.ass");
                 var planner=new AutoPlanner();
-                var movieJob=planner.Prepare(film);
-                var showJob=planner.Prepare(show);
+                var children=Discovery.Find(work,true,new Job[0]).Choices;
+                Assert(children.Count==2,"discover movie and series under one parent");
+                var movieJob=planner.Prepare(children.Single(x=>x.Root==film).Root);
+                var showJob=planner.Prepare(children.Single(x=>x.Root==show).Root);
                 Assert(movieJob.State=="无需改名","TMDB canonical movie "+movieJob.State);
                 string raw=Path.Combine(work,"raw","[BDRip] 千与千寻 (2001)");
                 Add(raw,"千与千寻 (2001) [1080p].mkv");
@@ -400,7 +473,7 @@ class Tests
                 return 0;
             }
             work=Path.Combine(Path.GetTempPath(),"AnimeRenamer-Tests-"+Guid.NewGuid().ToString("N"));
-            Series(); Movie(); Conflicts(); Parsing(); Batch(); NamingOptions();
+            Series(); Movie(); Conflicts(); Parsing(); Batch(); NamingOptions(); ParentFolders();
             if(args.Length==0) Credentials();
             return 0;
         } catch(Exception ex) { Console.Error.WriteLine(ex.ToString()); return 1; }

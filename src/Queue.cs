@@ -16,7 +16,7 @@ namespace AnimeRenamer
         Job editing;
         List<Job> preview;
         List<Change> previewRows;
-        bool stop;
+        volatile bool stop;
         Job Selected { get { return Table("Jobs").SelectedItem as Job; } }
 
         void InitQueue()
@@ -67,9 +67,9 @@ namespace AnimeRenamer
                 Page(0);
             };
         }
-        void Pick()
+        void Pick(bool parent=false)
         {
-            try { ImportFolders(FolderPicker.Pick(Window)); }
+            try { ImportFolders(FolderPicker.Pick(Window,parent),parent); }
             catch(Exception e) { Error("未能打开多选窗口，可直接拖入多个目录。\n"+e.Message); }
         }
         void ReadLines()
@@ -79,20 +79,30 @@ namespace AnimeRenamer
             if(lines.Length==0) { Error("请输入动画文件夹路径。"); return; }
             ImportFolders(lines);
         }
-        void ImportFolders(string[] input)
+        void ImportFolders(string[] input,bool parent=false)
         {
             if(input.Length==0) return;
             Work("检查导入范围…",async ()=>{
-                var paths=await Task.Run(()=>BatchPlans.NewRoots(input,jobs));
-                if(paths.Length==0) { Status("这些目录已在队列中。"); return; }
-                var added=paths.Select(root=>new Job{Root=root}).ToList();
-                jobs.AddRange(added);
-                Box("Folder").Text="";
-                Get<CheckBox>("OnlyIssues").IsChecked=false;
-                editing=null;
-                Page(0);
-                await PrepareJobs(added);
+                if(input.Length==1) {
+                    var root=await Task.Run(()=>BatchPlans.NewRoots(input,new Job[0]).Single());
+                    var result=await Discover(root,parent);
+                    if(result==null) return;
+                    if(result.Expanded) { ShowDiscovery(root,result); return; }
+                }
+                await Enqueue(input);
             });
+        }
+        async Task Enqueue(string[] input)
+        {
+            var paths=await Task.Run(()=>BatchPlans.NewRoots(input,jobs));
+            if(paths.Length==0) { Status("这些目录已在队列中。"); return; }
+            var added=paths.Select(root=>new Job{Root=root}).ToList();
+            jobs.AddRange(added);
+            Box("Folder").Text="";
+            Get<CheckBox>("OnlyIssues").IsChecked=false;
+            editing=null;
+            Page(0);
+            await PrepareJobs(added);
         }
         async Task PrepareJobs(List<Job> pending)
         {
