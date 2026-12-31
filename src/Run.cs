@@ -43,11 +43,12 @@ namespace AnimeRenamer
             File.Move(from,to);
         }
 
-        public void Apply(string history, Action<int> progress = null)
+        public void Apply(string history, Action<int> progress = null, bool approveMerge = false)
         {
             if (Folder != null) throw new IOException("请重新生成计划。");
-            plan.Verify(false);
+            if (plan.Merge && !approveMerge) throw new IOException("请先确认合并到已有目录：" + plan.Target);
             plan.Check();
+            plan.Verify(false);
             Folder = Path.GetFullPath(Path.Combine(history,DateTime.Now.ToString("yyyyMMdd-HHmmss-") + Guid.NewGuid().ToString("N").Substring(0,8)));
             if (plan.Inside(Folder)) throw new IOException("日志目录不能位于待整理目录内。");
             Directory.CreateDirectory(Folder);
@@ -70,7 +71,7 @@ namespace AnimeRenamer
                     Log("完成 " + dest);
                     if (progress!=null) progress(done.Count);
                 }
-                if (plan.Root != plan.Target) {
+                if (!plan.Merge && plan.Root != plan.Target) {
                     Log("准备更名 " + plan.Root + " → " + plan.Target);
                     Directory.Move(plan.Root,plan.Target);
                     renamed = true;

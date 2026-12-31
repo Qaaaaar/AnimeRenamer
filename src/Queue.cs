@@ -198,6 +198,10 @@ namespace AnimeRenamer
             List("Seasons").ItemsSource=title.seasons;
             if(title.Tv && title.seasons!=null && title.seasons.Count(x=>x.season_number>0)==1)
                 List("Seasons").SelectedItem=title.seasons.First(x=>x.season_number>0);
+            if(title.Tv && title.seasons!=null && library.Videos.Any(Specials.IsOva)) {
+                var zero=title.seasons.FirstOrDefault(x=>x.season_number==0);
+                if(zero!=null) List("Seasons").SelectedItems.Add(zero);
+            }
             Show("Replacement",title.Main.IndexOfAny(Path.GetInvalidFileNameChars())>=0);
             Box("ReplaceTitle").Text=title.Main;
             Btn("Next").IsEnabled=true;
@@ -212,7 +216,7 @@ namespace AnimeRenamer
             var counts=new[]{"视频","字幕","外置音轨"}.Select(k=>k+" "+previewRows.Count(c=>c.Kind==k && c.Move));
             Say("Intro","本次执行 "+preview.Count+" 部，跳过 "+(jobs.Count-preview.Count)+" 部。选择任一行查看完整路径。");
             Say("Summary","改名或归档    "+string.Join("    ",counts)+"    ·    新建季目录 "+previewRows.Count(c=>c.Create)+
-                "    ·    更名根目录 "+previewRows.Count(c=>c.Directory && c.Move));
+                "    ·    更名根目录 "+previewRows.Count(c=>c.Directory && c.Move)+"    ·    合并 "+preview.Count(j=>j.Plan.Merge));
             var warnings=preview.Where(j=>j.Plan.Missing.Count>0 || j.Plan.Repeated.Count>0)
                 .Select(j=>j.Folder+(j.Plan.Missing.Count==0?"":"    未分配 "+string.Join("、",j.Plan.Missing))+
                     (j.Plan.Repeated.Count==0?"":"    重复 "+string.Join("、",j.Plan.Repeated))).ToList();
@@ -224,15 +228,19 @@ namespace AnimeRenamer
         }
         void ExecuteBatch()
         {
+            var merges=preview.Where(j=>j.Plan.Merge).ToArray();
+            var notice=merges.Length==0?"":"\n\n确认合并到以下已有目录？仅移动已选视频及对应附件，原目录和其余文件留在原处。遇到冲突停止该部，不覆盖。\n"+
+                string.Join("\n",merges.Take(5).Select(j=>j.Folder+" → "+j.Plan.Target))+
+                (merges.Length>5?"\n另有 "+(merges.Length-5)+" 部，详见预览中的“合并”行。":"");
             if(preview.Count==0 || !Confirm("执行预览中的 "+preview.Count+" 部动画？其他 "+(jobs.Count-preview.Count)+" 部将跳过。\n\n"+
-                Get<TextBlock>("Summary").Text+"\n\n逐部核验，失败时尝试回退该部，其他独立项目继续。")) return;
+                Get<TextBlock>("Summary").Text+notice+"\n\n逐部核验，失败时尝试回退该部，其他独立项目继续。")) return;
             Work("正在执行计划…",async ()=>{
                 Show("StopBatch",true); Btn("StopBatch").IsEnabled=true; stop=false;
                 try {
                     for(int i=0;i<preview.Count && !stop;i++) {
                         var j=preview[i];
                         Status("执行与核验  "+(i+1)+" / "+preview.Count+"    "+j.Folder);
-                        await Task.Run(()=>BatchPlans.Execute(j,history));
+                        await Task.Run(()=>BatchPlans.Execute(j,history,merges.Contains(j)));
                     }
                 } finally {
                     Show("StopBatch",false);

@@ -43,6 +43,7 @@ namespace AnimeRenamer
         public Genre[] genres { get; set; }
         public int[] genre_ids { get; set; }
         public string English;
+        public string[] Romanized=new string[0];
         public bool PartialSearch;
         public bool Tv { get { return media_type == "tv"; } }
         public string Main { get { return Tv ? name : title; } }
@@ -54,6 +55,25 @@ namespace AnimeRenamer
         public string Info { get { return Original + "    ·    TMDB " + id; } }
     }
     public class SearchResult { public Title[] results { get; set; } public int total_pages { get; set; } }
+    public class AlternateName
+    {
+        public string iso_3166_1 { get; set; }
+        public string title { get; set; }
+        public string type { get; set; }
+    }
+    public class AlternateNames
+    {
+        public AlternateName[] results { get; set; } // TV
+        public AlternateName[] titles { get; set; }  // Movie
+        public string[] Romanized()
+        {
+            return (results??titles??new AlternateName[0]).Where(x=>x!=null && x.iso_3166_1=="JP" &&
+                System.Text.RegularExpressions.Regex.IsMatch(x.type??"", @"(?i)^(?:r[oō]maji|romanized|romanization)?$") &&
+                System.Text.RegularExpressions.Regex.IsMatch(x.title??"", @"[A-Za-z]") &&
+                !System.Text.RegularExpressions.Regex.IsMatch(x.title,@"[\u3040-\u30ff\u3400-\u9fff]"))
+                .Select(x=>x.title).Distinct().ToArray();
+        }
+    }
     public static class Tmdb
     {
         public class Authentication { public bool success { get; set; } }
@@ -110,6 +130,12 @@ namespace AnimeRenamer
                 foreach(var hit in hits) {
                     var match=english.FirstOrDefault(x=>x.Link==hit.Link);
                     if(match!=null) hit.English=match.Main;
+                }
+                // Aliases provide matching evidence only. Always name from the zh-CN detail.
+                var possible=hits.Where(AutoPlanner.PossibleAnimation).ToArray();
+                if(possible.Length<=6 && !possible.Any(x=>AutoPlanner.Matches(x,query))) {
+                    foreach(var hit in possible)
+                        hit.Romanized=Request<AlternateNames>(hit.media_type+"/"+hit.id+"/alternative_titles").Romanized();
                 }
             }
             return hits;

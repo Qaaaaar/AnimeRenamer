@@ -132,6 +132,119 @@ class Tests
         Block(()=>Plan.Valid(@"..\other"),"path traversal");
         Block(()=>Plan.Valid("nul.txt"),"reserved names");
     }
+    static void Merge()
+    {
+        var root=Path.Combine(work,"merge","Sample S02");
+        var target=Path.Combine(Path.GetDirectoryName(root),tv.Main+" (2021)");
+        Add(root,@"S2\Sample S02E01.mkv",@"S2\Sample S02E01.chs.ass",@"S2\Sample S02E01.mka",
+            "Sample S01E01.mkv","SPs\\NCOP.mkv","font.ttf","unmatched E99.mka");
+        Add(target,@"S1\existing.mkv",@"SPs\NCOP.mkv","font.ttf");
+        var lib=Library.Scan(root);
+        foreach(var v in lib.Videos.Where(v=>!v.Keep)) v.Number=Episode.Key(v.Season.Value,v.Episode.Value);
+        var plan=Make(lib);
+        Assert(plan.Merge && plan.Rows[0].Action=="合并" && !plan.Rows[0].Move &&
+            plan.Rows.Count(x=>x.Create)==1 && plan.Rows.Count(x=>x.Move)==4,"merge reuses S1 and creates S2");
+        Assert(plan.Rows.Skip(1).Where(x=>!x.Move && !x.Create).All(x=>x.From==x.To),"merge preserves unmapped paths");
+        Block(()=>new Run(plan).Apply(work),"no silent merge");
+        var old=Path.Combine(target,@"S1\existing.mkv");
+        File.AppendAllText(old,"updated");
+        Block(()=>new Run(plan).Apply(work,approveMerge:true),"stale target snapshot before merge");
+        plan=Make(lib);
+        var run=new Run(plan);
+        run.Apply(work,approveMerge:true);
+        Assert(plan.Rows.Where(x=>x.Move).All(x=>File.Exists(x.To) && !File.Exists(x.From)) &&
+            File.Exists(Path.Combine(root,@"SPs\NCOP.mkv")) && File.Exists(Path.Combine(root,"unmatched E99.mka")) &&
+            File.ReadAllText(old).EndsWith("updated"),"merge files and leave existing resources untouched");
+        run.Undo();
+        Assert(plan.Rows.Where(x=>x.Move).All(x=>!File.Exists(x.To) && File.Exists(x.From)) &&
+            File.ReadAllText(old).EndsWith("updated"),"merge undo affects incoming files only");
+        plan=Make(lib);
+        Block(()=>new Run(plan).Apply(work,n=>{if(n==2) throw new IOException("interrupted");},true),"merge interruption");
+        plan.Verify(false);
+        Assert(true,"merge rollback verifies both roots");
+        var dest=plan.Rows.Single(c=>c.Move && c.Kind=="字幕").To;
+        File.WriteAllText(dest,"precious");
+        Block(()=>new Run(plan).Apply(work,approveMerge:true),"conflict between preview and execution");
+        Block(()=>Make(lib),"existing subtitle blocks entire merge");
+        Assert(File.ReadAllText(dest)=="precious" && plan.Rows.Where(x=>x.Move).All(x=>File.Exists(x.From)),"no overwrite or partial groups");
+        var film=new Title{media_type="movie",title="Film",release_date="2021-01-01"};
+        var raw=Path.Combine(work,"movieMerge","raw");
+        var folder=Path.Combine(work,"movieMerge","Film (2021)");
+        Add(raw,"source.mkv","source.ass","source.mka");
+        Add(folder,"extra.txt");
+        var movie=Plan.Build(Library.Scan(raw),film,new List<Episode>(),film.Main);
+        Assert(movie.Merge && !movie.Rows.Any(x=>x.Create),"merge movie without seasons");
+        var last=movie.Rows.Where(x=>x.Move).OrderBy(x=>x.Video??x.From).Last();
+        Block(()=>new Run(movie).Apply(work,n=>{ if(n==1) File.WriteAllText(last.To,"concurrent"); },true),"collision during move");
+        Assert(File.ReadAllText(last.To)=="concurrent" && movie.Rows.Where(x=>x.Move).All(x=>File.Exists(x.From)),
+            "concurrent file preserved, earlier moves rolled back");
+        var clash=Path.Combine(work,"dir-clash","new");
+        Add(clash,"S01E01.mkv");
+        Add(Path.Combine(work,"dir-clash",tv.Main+" (2021)"),"S1");
+        lib=Library.Scan(clash); lib.Videos.Single().Number="S01E01";
+        Block(()=>Make(lib),"file occupying season directory");
+    }
+    static void RomanizationAndOva()
+    {
+        var names=new AlternateNames{results=new[]{
+            new AlternateName{iso_3166_1="JP",title="Yuru Camp△",type="romaji"},
+            new AlternateName{iso_3166_1="JP",title="Yuru Camp 3",type="season 3"},
+            new AlternateName{iso_3166_1="CN",title="Other"}
+        }};
+        Assert(names.Romanized().Single()=="Yuru Camp△","only Japanese romanizations for recognition");
+        var root=Path.Combine(work,"ova","[Airota&VCB-Studio] Yuru Camp Season 3 [Ma10p_1080p]");
+        var prefix="[Airota&VCB-Studio] Yuru Camp Season 3 ";
+        var ova=prefix+"[OVA01][Ma10p_1080p][x265_flac]";
+        Add(root,prefix+"[01].mkv",ova+".mkv",ova+".CHS.ass",ova+".mka",@"SPs\NCOP.mkv");
+        var sub=Path.Combine(root,ova+".CHS.ass");
+        var hit=new Title{media_type="tv",id=76075,name="摇曳露营△",first_air_date="2018-01-04",original_name="ゆるキャン△",
+            English="Laid-Back Camp",Romanized=names.Romanized(),genre_ids=new[]{16}};
+        var series=new Title{media_type="tv",id=hit.id,name=hit.Main,first_air_date=hit.Date,original_name=hit.Original,
+            genres=new[]{new Genre{id=16}},overview="简介",seasons=new[]{new Season{season_number=0},new Season{season_number=3}}};
+        var episodes=new List<Episode> {
+            new Episode{season_number=0,episode_number=6,name="野活部的房间"},
+            new Episode{season_number=0,episode_number=7,name="雨天露营△",overview="凛独自在雨中露营的原创故事"},
+            new Episode{season_number=3,episode_number=1,name="下次去哪里呢"}
+        };
+        var planner=new AutoPlanner{Search=q=>new[]{hit,new Title{media_type="tv",English="Yuru Camp",genre_ids=new[]{18}}},
+            Detail=h=>series,Episodes=(t,s)=>episodes.Where(e=>s.Any(a=>a.season_number==e.season_number)).ToList()};
+        var header="Dialogue: 0,0:00:01.11,0:00:04.48,Default,,0,0,0,,";
+        File.WriteAllText(sub,header+@"{\fad(1,2)}野活部的\N房间");
+        var j=planner.Prepare(root);
+        Assert(j.Ready && j.Plan.Target.EndsWith("摇曳露营△ (2018)") && j.Plan.Rows.Any(c=>c.To.Contains("S03E01.")),
+            "romanization selects anime but uses TMDB main title "+j.Issue);
+        Assert(j.Plan.Rows.Count(c=>c.To.Contains(@"S0\摇曳露营△ (2018)S00E06.Airota&VCB-Studio."))==3,"exact ASS title maps OVA, subtitle and MKA");
+        File.WriteAllText(sub,header+"野生团     房间");
+        j=planner.Prepare(root);
+        Assert(!j.Ready && j.State=="待确认" && j.Data.Videos.Single(Specials.IsOva).Number=="S00E06","near title suggests, requires review");
+        var suggested=j.Data.Videos.Single(Specials.IsOva);
+        Assert(suggested.ReviewNotes.Contains("野生团 房间"),"show cue in review");
+        var json=Path.Combine(work,"ova-plan.json");
+        Plan.Build(j.Data,j.Match,j.Episodes,j.Match.Main).Export(json);
+        Assert(!File.ReadAllText(json).Contains("野生团"),"subtitle sample excluded from exported plan");
+        j.Data.Tracks.Single(t=>t.Kind=="字幕").VideoName=Library.Unmatched;
+        Assert(Specials.SourcesChanged(j.Data,suggested),"recheck evidence on subtitle reassignment");
+        File.WriteAllText(sub,header+"雨中露营");
+        j=planner.Prepare(root);
+        Assert(!j.Ready && j.Data.Videos.Single(Specials.IsOva).Number=="S00E07","overview suggestion independent of OVA number");
+        File.WriteAllText(sub,header+"无关内容");
+        j=planner.Prepare(root);
+        Assert(!j.Ready && j.Data.Videos.Single(Specials.IsOva).Number==null,"no OVA fallback to release index");
+        File.WriteAllText(sub,header+"野活部的房间");
+        File.WriteAllText(Path.Combine(root,ova+".cht.srt"),"1\n00:00:02,000 --> 00:00:03,000\n雨天露营");
+        j=planner.Prepare(root);
+        Assert(!j.Ready && j.Data.Videos.Single(Specials.IsOva).Number==null,"conflicting subtitles require review");
+        File.WriteAllText(sub,header.Replace("0:00:01.11","0:10:01.11")+"野活部的房间");
+        j=planner.Prepare(root);
+        Assert(j.Ready && j.Data.Videos.Single(Specials.IsOva).Number=="S00E07","SRT timestamps and ignore late ASS dialogue");
+        var another=prefix+"[OAD02]";
+        Add(root,another+".mkv");
+        File.WriteAllText(Path.Combine(root,another+".vtt"),"WEBVTT\n\n00:00.000 --> 00:01.000\n<b>雨天露营</b>");
+        j=planner.Prepare(root);
+        Assert(!j.Ready && j.Data.Videos.Where(Specials.IsOva).All(v=>v.Number==null),"duplicate OAD/OVA suggestions cleared");
+        var ambiguous=new AutoPlanner{Search=q=>new[]{hit,new Title{media_type="tv",id=334,Romanized=hit.Romanized}}};
+        Assert(ambiguous.Prepare(root).Match==null,"ambiguous romanization never auto-selected");
+    }
     static void Batch()
     {
         string root=Path.Combine(work,"batch");
@@ -473,7 +586,7 @@ class Tests
                 return 0;
             }
             work=Path.Combine(Path.GetTempPath(),"AnimeRenamer-Tests-"+Guid.NewGuid().ToString("N"));
-            Series(); Movie(); Conflicts(); Parsing(); Batch(); NamingOptions(); ParentFolders();
+            Series(); Movie(); Conflicts(); Parsing(); Batch(); NamingOptions(); ParentFolders(); Merge(); RomanizationAndOva();
             if(args.Length==0) Credentials();
             return 0;
         } catch(Exception ex) { Console.Error.WriteLine(ex.ToString()); return 1; }

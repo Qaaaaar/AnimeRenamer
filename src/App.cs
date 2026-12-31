@@ -305,11 +305,16 @@ namespace AnimeRenamer
                         var normal=seasons.Where(x=>x.season_number>0).ToArray();
                         foreach(var v in library.Videos) {
                             v.Number="";
-                            if(!title.Tv || v.File.Special || !v.Episode.HasValue) continue;
+                            v.SuggestedCode=v.SubtitleHint=null;
+                            v.HintSources=null;
+                            v.SubtitleCue=null;
+                            v.ExactSubtitle=false;
+                            if(!title.Tv || v.File.Special || Specials.IsOva(v) || !v.Episode.HasValue) continue;
                             int s=v.Season ?? (normal.Length==1 ? normal[0].season_number : -1);
                             var ep=data.FirstOrDefault(e=>e.season_number==s && e.episode_number==v.Episode);
                             if(ep!=null) v.Number=ep.Code;
                         }
+                        if(title.Tv) await Task.Run(()=>Specials.Suggest(library,data));
                     }
                     SetupTables();
                     Page(2);
@@ -325,6 +330,23 @@ namespace AnimeRenamer
                     Status("请双击对应视频列，选择实际视频或明确标为未匹配。");
                     return;
                 }
+                if(title.Tv && library.Videos.Any(v=>Specials.SourcesChanged(library,v))) {
+                    Work("正在重新核对 OVA 字幕…",async ()=>{
+                        var previous=library.Videos.Where(Specials.IsOva).Where(v=>v.Number!=v.SuggestedCode)
+                            .ToDictionary(v=>v,v=>v.Number);
+                        await Task.Run(()=>Specials.Suggest(library,episodes));
+                        foreach(var item in previous) item.Key.Number=item.Value;
+                        SetupTables();
+                        Switch(false);
+                        Status("字幕对应关系已变化，已更新 OVA 建议。请核对后再次保存。");
+                    });
+                    return;
+                }
+                var suggestions=library.Videos.Where(v=>!v.Keep && !v.ExactSubtitle && v.SuggestedCode!=null &&
+                    Plan.Names.Equals(v.SuggestedCode,v.Number)).ToList();
+                if(suggestions.Count>0 && !Confirm("以下 OVA 只有近似字幕依据，已逐项核对并采用这些建议？\n"+
+                    string.Join("\n",suggestions.Take(5).Select(v=>v.Source+"\n"+v.SubtitleCue+" → "+v.SubtitleHint))+
+                    (suggestions.Count>5?"\n共 "+suggestions.Count+" 项，完整建议见识别依据。":""))) return;
                 int uncertain=library.Videos.Count(v=>!v.Keep && (v.Uncertain || (v.ReleaseGroup!="" && v.ReleaseGroup!=v.Group)));
                 if(uncertain>0 && !Confirm(uncertain+" 个视频有未识别标记、组名冲突或组名变更。\n已逐项核对组名与版本，并确认空白组名表示无组名？")) return;
                 Work("正在检查目标路径及冲突…",async ()=>{
@@ -368,9 +390,10 @@ namespace AnimeRenamer
             foreach(var field in Naming.Selected(parts).Where(f=>f.Part!=NameParts.Group))
                 Column(grid,field.Label,"Tags["+field.Key+"]",104,true);
             Column(grid,"版本","Version",98,true);
-            Column(grid,"识别依据","Notes",128);
+            Column(grid,"识别依据","ReviewNotes",155);
             grid.ItemsSource=library.Videos;
-            grid.SelectedIndex=0;
+            grid.SelectedItem=library.Videos.FirstOrDefault(v=>!v.Keep && v.SubtitleHint!=null)??library.Videos.FirstOrDefault();
+            if(grid.SelectedItem!=null) grid.ScrollIntoView(grid.SelectedItem);
             grid=Table("Tracks");
             grid.ItemsSource=null; grid.Columns.Clear();
             Column(grid,"类型","Kind",83);
@@ -416,7 +439,7 @@ namespace AnimeRenamer
             if(editingTracks && track!=null) text=track.Source+"  →  "+track.VideoName+"\n"+track.Notes;
             if(!editingTracks && video!=null) {
                 var ep=episodes==null?null:episodes.FirstOrDefault(x=>x.Code==video.Number);
-                text=video.Source+"   "+(ep==null?"":ep.Label)+"\n"+video.Notes+"    附件 "+library.Tracks.Count(x=>x.VideoName==video.Source)+" 组";
+                text=video.Source+"   "+(ep==null?"":ep.Label)+"\n"+video.ReviewNotes+"    附件 "+library.Tracks.Count(x=>x.VideoName==video.Source)+" 组";
             }
             Say("Details",text);
         }

@@ -37,14 +37,14 @@ namespace AnimeRenamer
         public bool Ready { get { return !Done && Changed && Conflict==null && Issue==null; } }
         public string State {
             get { return Done?"已完成":Conflict!=null?"目录冲突":Failed?"处理失败":Issue!=null?"待确认":
-                Plan==null?"等待处理":!Changed?"无需改名":Manual?"已确认":"已匹配"; }
+                Plan==null?"等待处理":!Changed?"无需改名":Plan.Merge?"待合并":Manual?"已确认":"已匹配"; }
         }
         public string Note {
             get {
                 if(Done) return "核验通过  ·  "+Run.Folder;
                 if(Conflict!=null || Issue!=null) return Conflict??Issue;
                 if(Plan==null) return "";
-                return string.Join("    ",new[]{"视频","字幕","外置音轨"}.Select(k=>k+" "+Plan.Rows.Count(c=>c.Kind==k)))+
+                return (Plan.Merge?"合并到已有目录    ":"")+string.Join("    ",new[]{"视频","字幕","外置音轨"}.Select(k=>k+" "+Plan.Rows.Count(c=>c.Kind==k)))+
                     (Plan.Missing.Count==0?"":"    未分配 "+Plan.Missing.Count+" 集");
             }
         }
@@ -68,11 +68,17 @@ namespace AnimeRenamer
         static readonly Regex Special=new Regex(@"(?i)(?:^|[\W_])(?:OVA|OAD|SP|NCOP|NCED|PV|CM|OP|ED|Extras?|Trailer|Specials?|Sample|Menu|Encore|Director.?s.Cut|Extended|DVD.Order|Absolute.Order)(?:\d|[\W_]|$)|总集篇|特别篇|番外篇|预告片|特典");
         static string Key(string name)
         {
-            return Regex.Replace((name??"").Normalize(NormalizationForm.FormKC).ToUpperInvariant(),@"[^\p{L}\p{Nd}]","");
+            return Regex.Replace((name??"").Normalize(NormalizationForm.FormKC).ToUpperInvariant()
+                .Replace('Ā','A').Replace('Ī','I').Replace('Ū','U').Replace('Ē','E').Replace('Ō','O'),@"[^\p{L}\p{Nd}]","");
         }
         static string[] Names(Title t)
         {
-            return new[]{t.Main,t.Original,t.English}.Select(Key).Where(x=>x.Length>0).Distinct().ToArray();
+            return new[]{t.Main,t.Original,t.English}.Concat(t.Romanized).Select(Key).Where(x=>x.Length>0).Distinct().ToArray();
+        }
+        internal static bool Matches(Title item,string query) { return Names(item).Contains(Key(query)); }
+        internal static bool PossibleAnimation(Title item)
+        {
+            return item.genre_ids==null || item.genre_ids.Length==0 || item.genre_ids.Contains(16);
         }
         static void Require(bool test,string message)
         {
@@ -96,7 +102,7 @@ namespace AnimeRenamer
                 var years=Year.Matches(job.Folder).Cast<Match>().Select(m=>m.Groups["y"].Value).Distinct().ToList();
                 Require(years.Count<=1,"目录包含多个年份，请确认上映或首播年份。");
                 var matches=job.Hits.Where(t=>Names(t).Contains(key) &&
-                    (t.genre_ids==null || t.genre_ids.Length==0 || t.genre_ids.Contains(16)) &&
+                    PossibleAnimation(t) &&
                     (years.Count==0 || years.Contains(t.Year) || t.Year=="未知")).ToArray();
                 Require(matches.Length>0,"片名、年份或动画类型不能与候选条目准确对应。");
                 Require(matches.Length==1,"存在多个同名候选，请确认电影或剧集及年份。");
@@ -105,6 +111,7 @@ namespace AnimeRenamer
                 var item=Detail(hit);
                 job.Match=item;
                 item.English=hit.English;
+                item.Romanized=hit.Romanized;
                 Require(item.Link==hit.Link && Names(item).Contains(key) && item.Year==hit.Year &&
                     !string.IsNullOrWhiteSpace(item.Original) && !string.IsNullOrWhiteSpace(item.overview) &&
                     item.genres!=null && item.genres.Any(g=>g.id==16),"TMDB 详情证据不足，请核对名称、简介、类型和年份。");
@@ -120,7 +127,8 @@ namespace AnimeRenamer
                 }
                 foreach(var v in videos) {
                     Require(!v.Uncertain,"组名冲突或标记待辨认："+v.Source);
-                    Require(!Special.IsMatch(v.Source),"特殊内容或版本待确认："+v.Source);
+                    var source=item.Tv && Specials.IsOva(v)?Specials.Marker.Replace(v.Source," "):v.Source;
+                    Require(!Special.IsMatch(source),"特殊内容或版本待确认："+v.Source);
                     Require(!Year.Matches(v.File.Stem).Cast<Match>().Any(m=>m.Groups["y"].Value!=item.Year),
                         "视频年份与 TMDB 不一致："+v.Source);
                     CheckVideoName(v,item);
@@ -140,6 +148,7 @@ namespace AnimeRenamer
             if(!string.IsNullOrEmpty(v.Group)) stem=stem.Replace(v.Group," ");
             stem=Year.Replace(stem," ");
             if(item.Tv) {
+                stem=Specials.Marker.Replace(stem," ");
                 stem=Regex.Replace(stem,@"(?i)(?<![A-Za-z])(?:S\d{1,3}[ ._-]*E|EP?\.?\s*|第\s*)\d{1,4}(?:话|集)?|(?:^| - )\d{1,3}(?=$|[ ._-])"," ");
                 stem=SeasonTag.Replace(stem," ");
             }
@@ -152,7 +161,10 @@ namespace AnimeRenamer
 
         void MapSeries(Job job,List<Video> videos,List<int> hints)
         {
-            var seasons=(job.Match.seasons??new Season[0]).Where(s=>s.season_number>0).ToArray();
+            var all=job.Match.seasons??new Season[0];
+            var seasons=all.Where(s=>s.season_number>0).ToArray();
+            var ova=videos.Where(Specials.IsOva).ToArray();
+            videos=videos.Where(v=>!Specials.IsOva(v)).ToList();
             var selected=new HashSet<int>();
             var codes=new HashSet<string>();
             foreach(var v in videos) {
@@ -167,15 +179,22 @@ namespace AnimeRenamer
                 selected.Add(s);
                 v.Number=code;
             }
-            var chosen=seasons.Where(s=>selected.Contains(s.season_number)).ToArray();
+            if(ova.Length>0) {
+                Require(all.Any(s=>s.season_number==0),"TMDB 未列出第 0 季，请手动核对 OVA 或勾选保留。");
+                selected.Add(0);
+            }
+            var chosen=all.Where(s=>selected.Contains(s.season_number)).ToArray();
             job.Episodes=Episodes(job.Match,chosen);
-            var valid=new HashSet<string>(job.Episodes.Select(e=>e.Code));
+            if(ova.Length>0) Specials.Suggest(job.Data,job.Episodes);
+            var valid=new HashSet<string>(job.Episodes.Where(e=>e.season_number>0).Select(e=>e.Code));
             bool complete=codes.SetEquals(valid);
             foreach(var v in videos) {
                 Require(valid.Contains(v.Number),"TMDB 所选季中不存在 "+v.Number+"，请确认跨季映射。");
                 if(!v.Season.HasValue && !SeasonTag.IsMatch(Path.GetDirectoryName(v.Source)??"") && hints.Count==0)
                     Require(complete,"原始集号缺少季信息且与完整季列表不一致，请确认排列。");
             }
+            if(ova.Any(v=>!v.ExactSubtitle || v.Episode.HasValue || v.ConflictingNumbers))
+                throw new ReviewNeeded("请核对 OVA 字幕建议（"+ova.Count(v=>v.SuggestedCode!=null)+"/"+ova.Length+"），无法确定的可勾选保留。");
         }
     }
 
@@ -213,11 +232,11 @@ namespace AnimeRenamer
                 if(other!=null) job.Conflict="目标与另一个任务重叠，请移除冲突项或重新匹配："+other.Root;
             }
         }
-        public static void Execute(Job job,string history)
+        public static void Execute(Job job,string history,bool approveMerge=false)
         {
             if(!job.Ready) throw new IOException("该任务尚未就绪。");
             job.Run=new Run(job.Plan);
-            try { job.Run.Apply(history); }
+            try { job.Run.Apply(history,approveMerge:approveMerge); }
             catch(Exception ex) { job.Failed=true; job.Issue=ex.Message; }
         }
     }

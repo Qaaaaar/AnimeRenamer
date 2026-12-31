@@ -23,6 +23,12 @@ namespace AnimeRenamer
         public Dictionary<string,string> Tags { get; set; }
         public bool Keep { get; set; }
         public string Notes { get; set; }
+        public string SubtitleHint;
+        internal string SubtitleCue;
+        internal string[] HintSources;
+        public string SuggestedCode;
+        public bool ExactSubtitle;
+        public string ReviewNotes { get { return string.IsNullOrEmpty(SubtitleHint)?Notes:SubtitleHint+"  "+SubtitleCue+"  "+Notes; } }
         public string Evidence;
         public string ReleaseGroup;
         public int? Season, Episode;
@@ -71,7 +77,7 @@ namespace AnimeRenamer
         static readonly Regex Brackets = new Regex(@"\[([^\]]+)\]|【([^】]+)】");
         static bool IsTechnical(string tag)
         {
-            if(Technical.IsMatch(tag)) return true;
+            if(Technical.IsMatch(tag) || Regex.IsMatch(tag,@"(?i)^(OVA|OAD)[ ._-]*\d*$")) return true;
             var rest=Naming.Strip(tag).Trim(' ','.','_','-','+','&');
             return rest.Length==0 || Technical.IsMatch(rest);
         }

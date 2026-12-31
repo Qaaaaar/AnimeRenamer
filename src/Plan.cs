@@ -23,13 +23,17 @@ namespace AnimeRenamer
         public bool Directory { get; set; }
         public bool Create { get; set; }
         public bool Move { get; set; }
-        public string Action { get { return Create ? "创建" : Move ? "整理" : "保留"; } }
+        public bool Merge { get; set; }
+        public string Action { get { return Merge ? "合并" : Create ? "创建" : Move ? "整理" : "保留"; } }
         public string Detail { get { return From + "\n→ " + To + "\n" + Reason + (Video == null ? "" : "\n对应视频  " + Video); } }
     }
 
     public class Plan
     {
         public string Root, Target, Url, Description, Summary;
+        // A merge keeps both roots. Existing target entries never become move/undo operations.
+        List<Entry> existingTarget;
+        public bool Merge { get { return existingTarget!=null; } }
         public List<Change> Rows = new List<Change>();
         public List<string> Missing = new List<string>();
         public List<string> Repeated = new List<string>();
@@ -56,7 +60,7 @@ namespace AnimeRenamer
                 throw new IOException("目标路径越界或过长：" + path);
             return path;
         }
-        public string Staging(Change c) { return Under(Root, c.To.Substring(Target.Length+1)); }
+        public string Staging(Change c) { return Merge ? c.To : Under(Root, c.To.Substring(Target.Length+1)); }
         static bool Exists(string path) { return Directory.Exists(path) || File.Exists(path); }
         public static Plan Build(Library lib, Title title, List<Episode> episodes, string main,NameParts parts=NameParts.Group)
         {
@@ -72,14 +76,18 @@ namespace AnimeRenamer
             };
             if (lib.Root != plan.Target && Names.Equals(lib.Root,plan.Target))
                 throw new IOException("根目录仅大小写不同，请先手动核对目录名。");
+            if (plan.Root!=plan.Target && Directory.Exists(plan.Target))
+                plan.existingTarget=Library.Scan(plan.Target,false).Entries;
             string labels=string.Join("、",Naming.Selected(parts).Select(f=>f.Label));
             plan.Rows.Add(new Change {Kind="动画文件夹",From=plan.Root,To=plan.Target,Directory=true,
-                Move=plan.Root!=plan.Target,Reason=plan.Description + "  " + title.Link+"；文件名保留 "+(labels==""?"无可选字段":labels)});
+                Merge=plan.Merge,Move=!plan.Merge && plan.Root!=plan.Target,
+                Reason=(plan.Merge?"合并到已有目录，仅移动已确认的视频及附件，保留原目录和其他文件。":"")+
+                    plan.Description + "  " + title.Link+"；文件名保留 "+(labels==""?"无可选字段":labels)});
             plan.Rows[0].SourceLabel=Path.GetFileName(plan.Root);
             plan.Rows[0].TargetLabel=baseName;
             var map = new Dictionary<Entry, Change>();
             foreach (var f in lib.Entries) {
-                var row = new Change {From=f.PathName,To=Under(plan.Target,f.Relative),Directory=f.Kind=="目录",
+                var row = new Change {From=f.PathName,To=plan.Merge?f.PathName:Under(plan.Target,f.Relative),Directory=f.Kind=="目录",
                     Kind=f.Kind,Size=f.Size,Time=f.Time,Extension=f.Ext,Reason="保留名称及相对位置"};
                 map.Add(f,row);
             }
@@ -113,6 +121,7 @@ namespace AnimeRenamer
                         dir = "S" + ep.season_number;
                         dirs.Add(dir);
                         reason = ep.Label + "  " + ep.air_date;
+                        if (code==v.SuggestedCode) reason+="；"+v.SubtitleHint;
                     }
                     var suffix=new StringBuilder();
                     foreach(var field in Naming.Selected(parts)) {
@@ -144,22 +153,24 @@ namespace AnimeRenamer
             }
             if (!lib.Videos.Any(v=>!v.Keep)) throw new IOException("没有选中可整理的视频。");
             foreach (var dir in dirs) {
-                var existing = lib.Entries.FirstOrDefault(x=>Names.Equals(x.Relative,dir));
+                var existing = (plan.existingTarget??lib.Entries).FirstOrDefault(x=>Names.Equals(x.Relative,dir));
                 if (existing == null)
                     plan.Rows.Add(new Change {Kind="季目录",Directory=true,Create=true,From="",To=Under(plan.Target,dir),Reason="按实际集号创建"});
                 else if (existing.Relative != dir || existing.Kind != "目录")
                     throw new IOException("季目录名称冲突：" + existing.PathName);
+                else if (plan.Merge)
+                    plan.Rows.Add(new Change {Kind="季目录",Directory=true,From=existing.PathName,To=existing.PathName,Reason="复用目标中的季目录"});
                 else { map[existing].Reason="复用已有季目录"; map[existing].Kind="季目录"; }
             }
             plan.Rows.AddRange(lib.Entries.Select(f=>map[f]));
             foreach(var row in plan.Rows.Skip(1)) {
-                row.SourceLabel=row.Create ? "—" : row.From.Substring(plan.Root.Length+1);
-                row.TargetLabel=row.To.Substring(plan.Target.Length+1);
+                row.SourceLabel=row.Create ? "—" : plan.Merge ? row.From : row.From.Substring(plan.Root.Length+1);
+                row.TargetLabel=plan.Merge ? row.To : row.To.Substring(plan.Target.Length+1);
             }
             plan.Missing = episodes.Where(e=>!codes.Contains(e.Code)).Select(e=>e.Label).ToList();
             plan.Repeated = codes.GroupBy(x=>x).Where(g=>g.Count()>1).Select(g=>g.Key).ToList();
             var counts = new[]{"视频","字幕","外置音轨"}.Select(k=>k + " " + plan.Rows.Count(x=>x.Kind==k && x.Move) + "/" + plan.Rows.Count(x=>x.Kind==k));
-            plan.Summary = "改名或归档 / 总数    " + string.Join("    ",counts) +
+            plan.Summary = (plan.Merge?"合并至已有目录    ":"")+"改名或归档 / 总数    " + string.Join("    ",counts) +
                 "    SP 保留 " + lib.Videos.Count(v=>v.File.Special && v.Keep) +
                 "    无字幕 " + plan.Rows.Count(x=>x.Kind=="视频" && x.Reason.Contains("无外置字幕")) +
                 "    未配字幕 " + plan.Rows.Count(x=>x.Reason.StartsWith("未匹配字幕")) +
@@ -169,34 +180,48 @@ namespace AnimeRenamer
         }
         public void Check()
         {
-            if (Root != Target && Exists(Target)) throw new IOException("目标根目录已存在，禁止合并：" + Target);
+            if (Merge) Library.CheckedRoot(Target);
+            else if (Root != Target && Exists(Target)) throw new IOException("目标根路径已占用，请重新匹配：" + Target);
             var conflict = Rows.GroupBy(x=>x.To,Names).FirstOrDefault(g=>g.Count()>1);
             if (conflict != null) throw new IOException("多个来源指向同一目标，请核对版本或后缀：\n" +
                 conflict.Key + "\n" + string.Join("\n",conflict.Select(x=>x.From)));
+            var occupied=new List<string>();
             foreach (var c in Rows.Skip(1)) {
                 var path = Staging(c);
-                if ((c.Create || c.Move) && Exists(path))
-                    throw new IOException("目标已占用，禁止覆盖：" + path);
+                if (Merge && (c.Create || c.Move) && !path.StartsWith(Target+"\\",StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("合并路径越界：" + path);
+                if ((c.Create || c.Move) && Exists(path)) occupied.Add(path);
                 if (c.Create && path.Length >= 248) throw new IOException("季目录路径过长：" + path);
             }
+            if (occupied.Count>0) throw new IOException("目标已占用，禁止覆盖（"+occupied.Count+" 项）：\n"+string.Join("\n",occupied));
         }
         public void Verify(bool after, bool allowCreated = false)
         {
-            var lib = Library.Scan(after ? Target : Root,false);
+            var lib = Library.Scan(after && !Merge ? Target : Root,false);
             var current = lib.Entries.ToDictionary(f=>f.PathName,StringComparer.Ordinal);
+            if (Merge) {
+                foreach (var item in Library.Scan(Target,false).Entries) current.Add(item.PathName,item);
+                foreach (var item in existingTarget)
+                    VerifyEntry(current,item.PathName,item.Size,item.Time,item.Kind=="目录");
+            }
             foreach (var row in Rows.Skip(1)) {
+                // Reused season directories are already accounted for in the target snapshot.
+                if (Merge && row.Kind=="季目录" && !row.Create) continue;
                 var path = after ? row.To : row.From;
                 if (!after && row.Create) {
-                    if (allowCreated) current.Remove(Staging(row));
+                    if (allowCreated && current.ContainsKey(Staging(row))) VerifyEntry(current,Staging(row),0,0,true);
                     continue;
                 }
-                Entry f;
-                if (!current.TryGetValue(path,out f) || f.Size != row.Size ||
-                    f.Time != row.Time || (f.Kind=="目录") != row.Directory)
-                    throw new IOException("路径、大小或修改时间发生变化：" + path);
-                current.Remove(path);
+                VerifyEntry(current,path,row.Size,row.Time,row.Directory);
             }
             if (current.Count != 0) throw new IOException("目录中出现额外文件或文件夹：" + current.Keys.First());
+        }
+        static void VerifyEntry(Dictionary<string,Entry> current,string path,long size,long time,bool directory)
+        {
+            Entry f;
+            if (!current.TryGetValue(path,out f) || f.Size!=size || f.Time!=time || (f.Kind=="目录")!=directory)
+                throw new IOException("路径、大小或修改时间发生变化：" + path);
+            current.Remove(path);
         }
         public void Export(string path)
         {
