@@ -1,0 +1,300 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="番序  ·  AnimeRenamer" Width="1130" Height="788" MinWidth="940" MinHeight="650"
+ WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="14" Background="#F4F7FB" Foreground="#172F45"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" AllowDrop="True">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Teal" Color="#007F76"/>
+  <SolidColorBrush x:Key="Line" Color="#DCE4ED"/>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#254054"/>
+   <Setter Property="BorderBrush" Value="#CFDAE5"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="20,0"/><Setter Property="Height" Value="40"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="DemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Box" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+     BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#17B5A4"/><Setter TargetName="Box" Property="Opacity" Value=".87"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".65"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".42"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{StaticResource Teal}"/><Setter Property="BorderBrush" Value="{StaticResource Teal}"/>
+   <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="MinHeight" Value="32"/>
+   <Setter Property="Padding" Value="9,4"/><Setter Property="BorderBrush" Value="#CCD8E3"/>
+   <Setter Property="Foreground" Value="#18364A"/><Setter Property="SelectionBrush" Value="#1AA899"/>
+  </Style>
+  <Style TargetType="ListBox"><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/></Style>
+  <Style TargetType="ListBoxItem">
+   <Setter Property="Padding" Value="10,7"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+    <Border x:Name="Cell" Background="Transparent" Padding="{TemplateBinding Padding}" BorderBrush="#EDF1F6" BorderThickness="0,0,0,1"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cell" Property="Background" Value="#EFF6FA"/></Trigger>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Cell" Property="Background" Value="#D8F3ED"/><Setter Property="Foreground" Value="#006B62"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="DataGrid">
+   <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
+   <Setter Property="CanUserDeleteRows" Value="False"/><Setter Property="CanUserReorderColumns" Value="False"/>
+   <Setter Property="RowHeight" Value="38"/><Setter Property="ColumnHeaderHeight" Value="38"/>
+   <Setter Property="FontSize" Value="13"/><Setter Property="Background" Value="White"/>
+   <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="GridLinesVisibility" Value="Horizontal"/>
+   <Setter Property="HorizontalGridLinesBrush" Value="#EDF1F6"/><Setter Property="HeadersVisibility" Value="Column"/>
+   <Setter Property="AlternatingRowBackground" Value="#F9FBFD"/><Setter Property="Foreground" Value="#203C51"/>
+   <Setter Property="SelectionMode" Value="Extended"/><Setter Property="MinColumnWidth" Value="48"/>
+  </Style>
+  <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EAF0F6"/><Setter Property="Foreground" Value="#425C72"/><Setter Property="Padding" Value="9,0"/><Setter Property="FontWeight" Value="DemiBold"/></Style>
+  <Style TargetType="DataGridCell">
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell">
+    <Border Background="{TemplateBinding Background}" Padding="7,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+   </ControlTemplate></Setter.Value></Setter>
+   <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#D8F3ED"/><Setter Property="Foreground" Value="#005C56"/></Trigger></Style.Triggers>
+  </Style>
+  <Style x:Key="Hint" TargetType="TextBlock"><Setter Property="Foreground" Value="#61768A"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style x:Key="H2" TargetType="TextBlock"><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="16"/></Style>
+  <Style x:Key="Card" TargetType="Border"><Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="White"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/></Style>
+ </Window.Resources>
+ <Grid>
+ <DockPanel Background="#F4F7FB" Name="MainPanel">
+  <Border DockPanel.Dock="Top" Background="White" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="32,0" Height="76">
+   <Grid>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Width="40" Height="40" CornerRadius="11" Background="#007F76">
+      <Canvas><Path Fill="White" Data="M10,10 H26 L31,15 H10 Z M10,18 H21 V22 H10 Z M10,26 H21 V30 H10 Z M25,19 L33,24 L25,30 Z"/></Canvas>
+     </Border>
+     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock FontWeight="Bold" FontSize="19" Text="番序"/><TextBlock FontFamily="Segoe UI" FontSize="12" Foreground="#62788C" Text="AnimeRenamer"/></StackPanel>
+    </StackPanel>
+    <StackPanel Name="Steps" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal"/>
+    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,0" Height="34" Name="TokenBadge" ToolTip="配置或测试 TMDB 读访问令牌">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Text="&#xE713;"/>
+      <TextBlock Name="TokenText" Margin="6,0,0,0" FontSize="12"/>
+     </StackPanel>
+    </Button>
+   </Grid>
+  </Border>
+  <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Background="White" Padding="34,14">
+   <DockPanel>
+    <Button Name="StopBatch" Content="完成当前项后停止" DockPanel.Dock="Right" Visibility="Collapsed" Margin="10,0,0,0"/>
+    <StackPanel Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal">
+     <Button Name="RetryAll" Content="重试匹配失败项" Margin="10,0,0,0" Visibility="Collapsed"/>
+     <Button Name="ToQueue" Content="返回队列" Margin="10,0,0,0"/>
+     <Button Name="Back" Content="上一步" Margin="10,0,0,0"/>
+     <Button Name="Export" Content="导出计划" Margin="10,0,0,0"/>
+     <Button Name="Undo" Content="撤销所选" Margin="10,0,0,0"/>
+     <Button Name="Next" Style="{StaticResource Primary}" Margin="10,0,0,0" MinWidth="130"/>
+    </StackPanel>
+    <StackPanel VerticalAlignment="Center"><TextBlock Name="Status" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" MaxHeight="40"/>
+     <ProgressBar Name="Busy" IsIndeterminate="True" Height="3" Margin="0,6,24,0" Visibility="Collapsed" Foreground="{StaticResource Teal}"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <DockPanel Margin="36,24,36,24" Name="Workspace">
+   <Grid DockPanel.Dock="Top" Margin="0,0,0,18">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Button Grid.Column="1" Name="NamingButton" ToolTip="选择文件名中保留的信息" Margin="14,0,0,0">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <TextBlock Text="命名选项"/>
+      <TextBlock Name="NamingCount" Foreground="#007F76" Margin="8,0,0,0"/>
+     </StackPanel>
+    </Button>
+    <StackPanel><TextBlock Name="Heading" FontSize="25" FontWeight="Bold"/><TextBlock Name="Intro" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
+   </Grid>
+   <Grid>
+    <Grid Name="Import">
+     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Border Style="{StaticResource Card}" Padding="16">
+      <Grid>
+       <Rectangle Stroke="#A8CBCF" StrokeThickness="1.4" StrokeDashArray="5 4" RadiusX="10" RadiusY="10" Fill="#F7FCFC"/>
+       <Viewbox StretchDirection="DownOnly" Margin="8">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+         <Canvas Width="240" Height="148" HorizontalAlignment="Center">
+          <Ellipse Fill="#DFF3F0" Width="148" Height="134" Canvas.Left="46" Canvas.Top="6"/>
+          <Ellipse Fill="#C7E5E3" Width="156" Height="12" Canvas.Left="43" Canvas.Top="126"/>
+          <Path Fill="#0E706C" Data="M54,52 Q54,44 62,44 H98 L110,55 H178 Q186,55 186,63 V120 Q186,129 177,129 H64 Q54,129 54,120 Z"/>
+          <Path Fill="#9ADBD2" Data="M68,40 L151,22 Q156,21 157,26 L176,95 L83,116 Z"/>
+          <Path Fill="#FFFFFF" Stroke="#1F4057" StrokeThickness="3" Data="M86,33 L172,43 L165,104 L79,94 Z"/>
+          <Path Fill="#23475C" Data="M86,33 L172,43 L171,55 L85,45 Z"/>
+          <Path Stroke="#C1EFEC" StrokeThickness="6" StrokeDashArray="1 1" Data="M91,40 L170,49"/>
+          <Path Fill="#FE9067" Data="M121,56 L121,76 L138,68 Z"/>
+          <Path Fill="#17A79A" Data="M44,75 Q43,68 51,68 H99 L110,77 H183 Q190,77 188,85 L181,123 Q180,130 173,130 H61 Q54,130 53,123 Z"/>
+          <Path Stroke="White" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M70,106 H98 M70,115 H88"/>
+          <Ellipse Width="40" Height="40" Canvas.Left="155" Canvas.Top="96" Fill="#FF9067" Stroke="#F7FCFC" StrokeThickness="4"/>
+          <Path Stroke="White" StrokeThickness="3" StrokeLineJoin="Round" Data="M175,107 V125 M166,116 H184"/>
+          <Path Fill="#FAB34F" Data="M48,19 L51,28 L60,31 L51,34 L48,43 L45,34 L36,31 L45,28 Z M204,51 L206,57 L212,59 L206,61 L204,67 L202,61 L196,59 L202,57 Z"/>
+          <Path Stroke="#59BEB1" StrokeThickness="3" Data="M28,90 H38 M33,85 V95 M191,22 L199,14"/>
+         </Canvas>
+         <TextBlock Text="拖入一个或多个动画文件夹" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,8"/>
+         <TextBlock Text="每部作品一个目录，自动匹配 TMDB 并生成计划" Style="{StaticResource Hint}" HorizontalAlignment="Center"/>
+         <Button Name="Browse" Style="{StaticResource Primary}" Content="选择文件夹（可多选）" Margin="0,22,0,0" HorizontalAlignment="Center" Height="44"/>
+        </StackPanel>
+       </Viewbox>
+      </Grid>
+     </Border>
+     <Border Style="{StaticResource Card}" Grid.Row="1" Padding="20,16" Margin="0,16,0,0">
+      <DockPanel><TextBlock Text="动画目录" FontWeight="DemiBold" VerticalAlignment="Center" Margin="0,0,18,0"/>
+       <Button Name="Scan" DockPanel.Dock="Right" Content="导入并匹配" Margin="12,0,0,0"/>
+       <Grid><TextBox Name="Folder" Height="48" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/><TextBlock Name="Placeholder" Text="也可粘贴完整路径，每行一个文件夹" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource Hint}"/></Grid>
+      </DockPanel>
+     </Border>
+    </Grid>
+    <DockPanel Name="Queue" Visibility="Collapsed">
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Name="ClearJobs" Content="清空队列" Margin="8,0,0,0"/>
+      <Button DockPanel.Dock="Right" Name="RemoveJob" Content="移除所选" Margin="8,0,0,0"/>
+      <Button DockPanel.Dock="Left" Name="AddJobs" Content="＋ 添加文件夹" Style="{StaticResource Primary}"/>
+      <Button DockPanel.Dock="Left" Name="ReviewJob" Content="手动核对" Margin="8,0,0,0"/>
+      <Button DockPanel.Dock="Left" Name="Retry" Content="重新匹配" Margin="8,0,0,0"/>
+      <CheckBox Name="OnlyIssues" Content="只看待处理" VerticalAlignment="Center" Margin="14,0,0,0"/>
+     </DockPanel>
+     <TextBox DockPanel.Dock="Bottom" Name="JobDetails" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0" Height="96" FontSize="13"/>
+     <DataGrid Name="Jobs" IsReadOnly="True" SelectionMode="Single">
+      <DataGrid.Columns>
+       <DataGridTemplateColumn Header="状态" Width="104" SortMemberPath="State">
+        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+         <Border CornerRadius="5" Padding="7,4" HorizontalAlignment="Left">
+          <Border.Style><Style TargetType="Border">
+           <Setter Property="Background" Value="#EDF1F6"/>
+           <Style.Triggers>
+            <DataTrigger Binding="{Binding Ready}" Value="True"><Setter Property="Background" Value="#C8EEE5"/></DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="待确认"><Setter Property="Background" Value="#FFF0C9"/></DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="目录冲突"><Setter Property="Background" Value="#FFE0CB"/></DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="处理失败"><Setter Property="Background" Value="#FFDCDD"/></DataTrigger>
+            <DataTrigger Binding="{Binding Done}" Value="True"><Setter Property="Background" Value="#D9E9FF"/></DataTrigger>
+           </Style.Triggers>
+          </Style></Border.Style>
+          <TextBlock Text="{Binding State}" FontWeight="DemiBold" FontSize="12"/>
+         </Border>
+        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
+      </DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
+    <Grid Name="Metadata" Visibility="Collapsed">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="42*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="58*"/></Grid.ColumnDefinitions>
+     <Border Style="{StaticResource Card}" Padding="18">
+      <DockPanel>
+       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10"><Button DockPanel.Dock="Right" Name="Search" Content="搜索" Style="{StaticResource Primary}" Margin="8,0,0,0"/><TextBox Name="Query" ToolTip="输入片名、tv/编号 或 movie/编号"/></DockPanel>
+       <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="输入片名或 TMDB 路径，如 tv/123、movie/456" Margin="0,0,0,12"/>
+       <ListBox Name="Results">
+        <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="2,4">
+         <TextBlock Text="{Binding Label}" FontWeight="DemiBold" TextWrapping="Wrap"/>
+         <TextBlock Text="{Binding Info}" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+        </StackPanel></DataTemplate></ListBox.ItemTemplate>
+       </ListBox>
+      </DockPanel>
+     </Border>
+     <Border Grid.Column="2" Style="{StaticResource Card}" Padding="22,18">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Top" Name="Title" Text="请选择匹配的 TMDB 条目" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
+       <TextBlock DockPanel.Dock="Top" Name="Original" Style="{StaticResource Hint}" Margin="0,8,0,6"/>
+       <TextBox DockPanel.Dock="Top" Name="Link" IsReadOnly="True" BorderThickness="0" MinHeight="0" Padding="0" Foreground="{StaticResource Teal}"/>
+       <ScrollViewer DockPanel.Dock="Top" MaxHeight="105" VerticalScrollBarVisibility="Auto" Margin="0,12"><TextBlock Name="Overview" TextWrapping="Wrap" LineHeight="23"/></ScrollViewer>
+       <StackPanel DockPanel.Dock="Top" Name="Replacement" Visibility="Collapsed"><TextBlock Text="主标题含 Windows 禁用字符，请指定替代写法" Foreground="#AA5220"/><TextBox Name="ReplaceTitle"/></StackPanel>
+       <TextBlock DockPanel.Dock="Top" Name="SeasonHint" Style="{StaticResource H2}" Margin="0,8,0,10"/>
+       <ListBox Name="Seasons" SelectionMode="Multiple" Visibility="Collapsed"/>
+      </DockPanel>
+     </Border>
+    </Grid>
+    <DockPanel Name="Mapping" Visibility="Collapsed">
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Name="Batch" Content="批量设置组名" Margin="12,0,0,0"/>
+      <Button Name="VideoTab" DockPanel.Dock="Left"/>
+      <Button Name="TrackTab" Margin="8,0,16,0" DockPanel.Dock="Left"/>
+      <TextBlock Name="Instructions" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+     </DockPanel>
+     <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Padding="14,9" Margin="0,10,0,0">
+      <TextBlock Name="Details" TextWrapping="Wrap" FontSize="13" MaxHeight="62" TextTrimming="CharacterEllipsis"/>
+     </Border>
+     <Grid>
+      <DockPanel Name="VideoPane">
+       <DockPanel DockPanel.Dock="Right" Width="247" Name="EpisodePane" Margin="12,0,0,0">
+        <TextBlock DockPanel.Dock="Top" Text="TMDB 剧集" Style="{StaticResource H2}"/>
+        <TextBlock DockPanel.Dock="Top" Text="选中视频后双击剧集分配" Style="{StaticResource Hint}" Margin="0,5,0,8"/>
+        <Button DockPanel.Dock="Bottom" Name="Sequence" Content="从所选集起依次分配" Margin="0,8,0,0" ToolTip="按表格当前顺序为所选视频分配同一季的集号"/>
+        <ListBox Name="Episodes"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" ToolTip="{Binding overview}" TextWrapping="Wrap" FontSize="13"/></DataTemplate></ListBox.ItemTemplate></ListBox>
+       </DockPanel>
+       <DataGrid Name="Videos"/>
+      </DockPanel>
+      <DataGrid Name="Tracks" Visibility="Collapsed"/>
+     </Grid>
+    </DockPanel>
+    <DockPanel Name="Preview" Visibility="Collapsed">
+     <Border DockPanel.Dock="Top" Background="#E0F4F0" CornerRadius="8" Padding="15,11" Margin="0,0,0,12">
+      <StackPanel><TextBlock Name="Summary" Foreground="#006F66" FontWeight="DemiBold" TextWrapping="Wrap"/>
+       <TextBlock Name="Warnings" TextTrimming="CharacterEllipsis" Foreground="#765120" Margin="0,5,0,0"/>
+      </StackPanel>
+     </Border>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <TextBlock VerticalAlignment="Center" Text="筛选计划" Margin="0,0,12,0"/>
+      <Grid><TextBox Name="Filter"/><TextBlock Name="FilterHint" Text="按文件名、类型或原因筛选，如 SP、未匹配、无外置字幕" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource Hint}"/></Grid>
+     </DockPanel>
+     <TextBox DockPanel.Dock="Bottom" Name="Paths" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0" Height="88" FontSize="13"/>
+     <DataGrid Name="Changes" IsReadOnly="True" SelectionMode="Single"/>
+    </DockPanel>
+   </Grid>
+  </DockPanel>
+ </DockPanel>
+ <Grid Name="NamingPanel" Background="#67203142" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+  <Border Style="{StaticResource Card}" Padding="28" Width="602" HorizontalAlignment="Center" VerticalAlignment="Center">
+   <StackPanel>
+    <DockPanel>
+     <Button Name="CloseNaming" DockPanel.Dock="Right" Content="✕" Width="32" Height="32" Padding="0" ToolTip="取消"/>
+     <TextBlock Text="命名选项" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock Text="勾选文件名中要保留的信息。字幕与外置音轨会跟随视频同步命名。" Style="{StaticResource Hint}" Margin="0,9,0,16"/>
+    <UniformGrid Name="NameChecks" Columns="2" Rows="4" Margin="-4,0,-4,0"/>
+    <Border CornerRadius="7" Background="#E5F6F2" Padding="14,12" Margin="0,14,0,10">
+     <StackPanel>
+      <TextBlock Text="文件名示例" FontSize="12" Foreground="#007F76"/>
+      <TextBlock Name="NameSample" TextWrapping="Wrap" FontSize="13" Margin="0,6,0,0"/>
+     </StackPanel>
+    </Border>
+    <TextBlock Style="{StaticResource Hint}" Text="缺少的标记会略过。设置将保存在本机，并更新尚未执行的计划。已完成的目录不受影响。"/>
+    <DockPanel Margin="0,20,0,0">
+     <Button Name="ApplyNaming" Style="{StaticResource Primary}" DockPanel.Dock="Right" Content="保存并应用" Margin="10,0,0,0"/>
+     <Button Name="CancelNaming" DockPanel.Dock="Right" Content="取消"/>
+     <Button Name="ResetNaming" HorizontalAlignment="Left" Content="恢复默认"/>
+    </DockPanel>
+   </StackPanel>
+  </Border>
+ </Grid>
+ <Grid Name="TokenPanel" Background="#67203142" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+  <Border Style="{StaticResource Card}" Padding="28" Width="510" HorizontalAlignment="Center" VerticalAlignment="Center">
+   <StackPanel>
+    <DockPanel>
+     <Button Name="CloseToken" DockPanel.Dock="Right" Content="✕" Width="32" Height="32" Padding="0" ToolTip="关闭"/>
+     <TextBlock FontWeight="Bold" FontSize="21" Text="TMDB 令牌设置" VerticalAlignment="Center"/>
+    </DockPanel>
+    <Border Background="#EFF6F8" CornerRadius="6" Margin="0,17,0,20" Padding="12,10">
+     <TextBlock Name="TokenSource" TextWrapping="Wrap" FontSize="13"/>
+    </Border>
+    <TextBlock FontWeight="DemiBold" Text="API 读访问令牌"/>
+    <Grid Margin="0,8,0,8">
+     <PasswordBox Name="TokenInput" Height="42" Padding="10,0" VerticalContentAlignment="Center" BorderBrush="#B6C9D5"
+                  AutomationProperties.Name="TMDB API 读访问令牌" PasswordChar="●" InputMethod.IsInputMethodEnabled="False"/>
+     <TextBlock Name="TokenPlaceholder" Text="粘贴 API Read Access Token" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Style="{StaticResource Hint}"/>
+    </Grid>
+    <TextBlock Style="{StaticResource Hint}" Text="在 TMDB 账户的「设置 → API」中获取读访问令牌。留空可测试当前配置。"/>
+    <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0" Text="验证通过后，用当前 Windows 账户加密保存，仅供番序使用。不会修改系统或用户环境变量。"/>
+    <TextBlock Name="TokenMessage" TextWrapping="Wrap" FontSize="13" Margin="0,12,0,12" MinHeight="22"/>
+    <DockPanel>
+     <Button Name="SaveToken" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="验证并保存" Margin="10,0,0,0"/>
+     <Button Name="TestToken" DockPanel.Dock="Right" Content="测试连接"/>
+     <Button Name="RemoveToken" HorizontalAlignment="Left" Content="移除已保存令牌" Foreground="#A14435" Padding="10,0"/>
+    </DockPanel>
+   </StackPanel>
+  </Border>
+ </Grid>
+ </Grid>
+</Window>

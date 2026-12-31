@@ -1,0 +1,17 @@
+/build/
+/dist/
+/AnimeRenamer.exe
+/AGENTS.md
+/.codex/
+/.vs/
+.env
+.env.*
+tmdb.dat
+tmdb.dat.*.tmp
+naming.txt
+History/
+计划.json
+动画整理计划-*.json
+操作记录.txt
+*.user
+*.pdb
